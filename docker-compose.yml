@@ -25,7 +25,7 @@ services:
       USER_UID: 1000
       USER_GID: 1000
       FORGEJO__database__DB_TYPE: sqlite3
-      FORGEJO__server__ROOT_URL: ${FORGEJO_ROOT_URL:?Set FORGEJO_ROOT_URL in .env}
+      FORGEJO__server__ROOT_URL: ${FORGEJO_ROOT_URL:-https://forgejo.sauryagur.me/}
       FORGEJO__security__INSTALL_LOCK: "true"
       FORGEJO__webhook__ALLOWED_HOST_LIST: private
       FORGEJO__ui__DEFAULT_THEME: earl-grey
@@ -46,7 +46,6 @@ services:
       - web
 
   migrate:
-    profiles: [deploy]
     image: gitka-web:local
     build: ./web
     env_file: ./web/.env.docker
@@ -59,7 +58,6 @@ services:
     restart: "no"
 
   gitka:
-    profiles: [deploy]
     image: gitka-web:local
     restart: unless-stopped
     env_file: ./web/.env.docker
@@ -77,7 +75,6 @@ services:
       - web
 
   qa-worker:
-    profiles: [deploy]
     image: gitka-web:local
     restart: unless-stopped
     env_file: ./web/.env.docker

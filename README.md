@@ -19,11 +19,12 @@ Forgejo and PostgreSQL store their data on local Docker volumes. When OpenRouter
 ## Setup
 
 1. Copy `.env.example` to `.env` and set your own Postgres password.
-2. Create the shared network once, then start PostgreSQL and Forgejo from the
-   project root:
+2. Copy `web/.env.docker.example` to `web/.env.docker` so Compose can load its
+   service configuration. Create the shared network once, then start PostgreSQL
+   and Forgejo from the project root:
    ```
    docker network create web
-   docker compose up -d
+   docker compose up -d db forgejo
    ```
 3. Copy `web/.env.example` to `web/.env.local` and set the database URL and local demo password:
    ```
@@ -135,7 +136,7 @@ Compose network.
    `web/.env.docker`, which are ignored by Git.
    The OAuth callback must use the Gitka domain, not the Forgejo domain.
    Follow the admin token instructions below before testing account creation.
-3. Run `docker compose --profile deploy up -d --build`. The migration service waits for
+3. Run `docker compose up -d --build`. The migration service waits for
    PostgreSQL and must succeed before Gitka and the worker start. Check
    `docker compose ps -a` and `docker compose logs migrate gitka qa-worker`.
 4. Register a public Forgejo OAuth application with PKCE and callback
@@ -163,7 +164,7 @@ The Gitka and Forgejo HTTP host ports are bound to loopback; Caddy reaches them
 through the Docker network instead.
 
 To update an existing deployment, commit and push these repository changes,
-then pull on the server and run `docker compose --profile deploy up -d --build`. Existing
+then pull on the server and run `docker compose up -d --build`. Existing
 uncommitted server changes to tracked files must be reconciled before pulling;
 keep the server-specific secrets in the ignored environment files. Do not remove
 the Compose volumes when updating, since they contain the database and Forgejo
@@ -191,7 +192,7 @@ into a shared terminal or chat. Restrict the file with `chmod 600 web/.env.docke
 Recreate Gitka to load a changed environment file:
 
 ```sh
-docker compose --profile deploy up -d --force-recreate gitka
+docker compose up -d --force-recreate gitka
 ```
 
 Before the demo, check both public health endpoints and perform a full test
