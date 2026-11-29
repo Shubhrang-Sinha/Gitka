@@ -2,8 +2,9 @@ import { createHmac } from "node:crypto";
 
 const [repo, n] = process.argv.slice(2);
 const secret = process.env.FORGEJO_WEBHOOK_SECRET;
-if (!repo || !n || !secret) {
-  console.error("Usage: bun --env-file=.env.local scripts/try-webhook.ts owner/name PR_NUMBER");
+const baseUrl = process.env.GITKA_TEST_URL;
+if (!repo || !n || !secret || !baseUrl) {
+  console.error("Set GITKA_TEST_URL and FORGEJO_WEBHOOK_SECRET, then run: bun --env-file=.env.local scripts/try-webhook.ts owner/name PR_NUMBER");
   process.exit(1);
 }
 
@@ -15,7 +16,7 @@ const body = JSON.stringify({
 });
 
 async function send(label: string, signature: string) {
-  const res = await fetch("http://localhost:3000/api/webhooks/forgejo", {
+  const res = await fetch(new URL("/api/webhooks/forgejo", baseUrl), {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
