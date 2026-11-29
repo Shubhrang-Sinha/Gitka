@@ -25,6 +25,11 @@ const reviewLabels: Record<Review["status"], string> = {
 };
 
 const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
+const TEAMMATES_PER_PAGE = 6;
+
+function teammatesPageHref(page: number) {
+  return page === 1 ? "/#teammates" : `/?teammatesPage=${page}#teammates`;
+}
 
 function Avatar({ name }: { name: string }) {
   const initials = name.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0]).join("").toUpperCase();
@@ -75,18 +80,23 @@ function Projects({ projects }: { projects: Project[] }) {
   );
 }
 
-function Teammates({ teammates, projects }: { teammates: Teammate[]; projects: Project[] }) {
+function Teammates({ teammates, projects, requestedPage }: { teammates: Teammate[]; projects: Project[]; requestedPage: string | string[] | undefined }) {
   const names = new Map(projects.map((project) => [project.id, project.name]));
+  const pageCount = Math.max(1, Math.ceil(teammates.length / TEAMMATES_PER_PAGE));
+  const pageNumber = typeof requestedPage === "string" && /^\d+$/.test(requestedPage) ? Number(requestedPage) : 1;
+  const page = Math.min(pageCount, Math.max(1, pageNumber));
+  const start = (page - 1) * TEAMMATES_PER_PAGE;
+  const visibleTeammates = teammates.slice(start, start + TEAMMATES_PER_PAGE);
 
   return (
-    <section aria-labelledby="teammates-heading" className="min-w-0 rounded-xl border border-line bg-panel p-5">
+    <section id="teammates" aria-labelledby="teammates-heading" className="min-w-0 scroll-mt-24 rounded-xl border border-line bg-panel p-5">
       <h2 id="teammates-heading" className="text-xl font-semibold tracking-tight">Teammates</h2>
       <p className="mt-1 text-sm text-muted">People who share your projects.</p>
       {teammates.length === 0 ? (
         <p className="mt-4 border-t border-line pt-4 text-sm leading-relaxed text-muted">No teammates yet. Project owners can add people from their project&apos;s Members section.</p>
       ) : (
         <ul className="mt-4 divide-y divide-line border-t border-line">
-          {teammates.map((teammate) => (
+          {visibleTeammates.map((teammate) => (
             <li key={teammate.id} className="flex items-start gap-3 py-3 last:pb-0">
               <Avatar name={teammate.display_name} />
               <div className="min-w-0">
@@ -102,6 +112,19 @@ function Teammates({ teammates, projects }: { teammates: Teammate[]; projects: P
             </li>
           ))}
         </ul>
+      )}
+      {pageCount > 1 && (
+        <nav aria-label="Teammate pages" className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-sm">
+          <p className="text-xs tabular-nums text-muted" aria-live="polite">{start + 1}–{start + visibleTeammates.length} of {teammates.length}</p>
+          <div className="flex flex-wrap gap-2">
+            {page > 1 ? (
+              <Link href={teammatesPageHref(page - 1)} className="button px-3" rel="prev" aria-label="Previous teammates page">Previous</Link>
+            ) : <button type="button" className="button px-3" disabled>Previous</button>}
+            {page < pageCount ? (
+              <Link href={teammatesPageHref(page + 1)} className="button px-3" rel="next" aria-label="Next teammates page">Next</Link>
+            ) : <button type="button" className="button px-3" disabled>Next</button>}
+          </div>
+        </nav>
       )}
     </section>
   );
@@ -131,7 +154,7 @@ function RecentReviews({ reviews }: { reviews: Review[] }) {
   );
 }
 
-async function HomeContent() {
+async function HomeContent({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const user = await getCurrentUser();
   if (!user) {
     if (await getSessionUser()) redirect("/connect-forgejo");
@@ -146,6 +169,7 @@ async function HomeContent() {
   );
   const projects = await visibleForgejoProjects(user.id, memberProjects);
   const projectIds = projects.map((project) => project.id);
+  const { teammatesPage } = await searchParams;
   const [{ rows: reviews }, { rows: [activity] }, { rows: teammates }] = await Promise.all([
     pool.query<Review>(
       `SELECT r.id, r.project_id, p.name AS project_name, r.pr_number, r.status, r.created_at
@@ -210,7 +234,7 @@ async function HomeContent() {
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Projects projects={projects} />
         <div className="lg:col-start-2 lg:row-span-2">
-          <Teammates teammates={teammates} projects={projects} />
+          <Teammates teammates={teammates} projects={projects} requestedPage={teammatesPage} />
         </div>
         <RecentReviews reviews={reviews} />
       </div>
@@ -218,6 +242,6 @@ async function HomeContent() {
   );
 }
 
-export default function Home() {
-  return <Suspense fallback={<p role="status" className="mx-auto max-w-6xl px-5 py-8 sm:px-8">Loading Gitka…</p>}><HomeContent /></Suspense>;
+export default function Home({ searchParams }: PageProps<"/">) {
+  return <Suspense fallback={<p role="status" className="mx-auto max-w-6xl px-5 py-8 sm:px-8">Loading Gitka…</p>}><HomeContent searchParams={searchParams} /></Suspense>;
 }

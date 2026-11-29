@@ -62,4 +62,52 @@
   .auth-form {
     @apply mx-auto my-10 w-[calc(100%-2.5rem)] max-w-sm space-y-4 rounded-xl border border-line bg-panel p-5 sm:my-20 sm:p-7;
   }
+
+  .qa-markdown {
+    @apply min-w-0 space-y-3 text-sm leading-relaxed wrap-anywhere;
+  }
+
+  .qa-markdown :is(h1, h2, h3, h4, h5, h6) {
+    @apply font-semibold leading-snug;
+  }
+
+  .qa-markdown :is(h1, h2) {
+    @apply text-base;
+  }
+
+  .qa-markdown :is(ol, ul) {
+    @apply space-y-1 pl-5;
+  }
+
+  .qa-markdown ol { @apply list-decimal; }
+  .qa-markdown ul { @apply list-disc; }
+  .qa-markdown .contains-task-list { @apply list-none; }
+
+  .qa-markdown a {
+    @apply text-accent underline underline-offset-2;
+  }
+
+  .qa-markdown :not(pre) > code {
+    @apply rounded bg-panel px-1 py-0.5 text-[0.9em];
+  }
+
+  .qa-markdown pre {
+    @apply max-h-80 overflow-auto rounded-md border border-line bg-panel p-3 text-xs leading-relaxed;
+    overflow-wrap: normal;
+  }
+
+  .qa-markdown blockquote {
+    @apply border-l-2 border-line pl-3 text-muted;
+  }
+
+  .qa-markdown table {
+    @apply w-max min-w-full border-collapse text-left text-xs;
+  }
+
+  .qa-markdown :is(th, td) {
+    @apply border border-line px-3 py-2;
+  }
+
+  .qa-markdown th { @apply bg-panel; }
+  .qa-markdown hr { @apply border-line; }
 }

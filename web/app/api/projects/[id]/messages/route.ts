@@ -23,10 +23,10 @@ export async function GET(_request: Request, { params }: Context) {
   const auth = await authorize(id);
   if (auth.error) return auth.error;
   const result = await pool.query(
-    `SELECT m.id, m.body, m.created_at, u.display_name
+    `SELECT m.id, m.body, m.created_at, u.display_name, m.user_id = $2 AS is_own
        FROM project_chat_messages m JOIN users u ON u.id = m.user_id
       WHERE m.project_id = $1 ORDER BY m.id DESC LIMIT 100`,
-    [id],
+    [id, auth.user.id],
   );
   return Response.json({ ok: true, messages: result.rows.reverse() });
 }

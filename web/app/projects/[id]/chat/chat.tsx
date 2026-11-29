@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-type Message = { id: string; body: string; created_at: string; display_name: string };
+type Message = { id: string; body: string; created_at: string; display_name: string; is_own: boolean };
 type ActiveLoad = { controller: AbortController; promise: Promise<boolean> };
 
 const POLL_INTERVAL = 5000;
 const LOAD_TIMEOUT = 10000;
+const messageTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 export default function Chat({ projectId }: { projectId: string }) {
   const [messages, setMessages] = useState<Message[] | null>(null);
@@ -124,21 +125,21 @@ export default function Chat({ projectId }: { projectId: string }) {
           const region = event.currentTarget;
           followLatest.current = region.scrollHeight - region.scrollTop - region.clientHeight < 48;
         }}
-        className="max-h-[min(52dvh,32rem)] min-h-32 space-y-4 overflow-y-auto overscroll-contain p-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent sm:p-6"
+        className="max-h-[min(48dvh,26rem)] min-h-48 space-y-4 overflow-y-auto overscroll-contain p-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent sm:p-6 md:max-h-[clamp(12rem,calc(100dvh-30rem),36rem)]"
       >
         {!messages && !loadError && <p role="status" className="text-sm text-muted">Loading messages…</p>}
         {messages?.length === 0 && <p className="text-sm text-muted">No messages yet. Start the conversation below.</p>}
         {!!messages?.length && (
-          <ol className="space-y-4">
+          <ol className="flex flex-col gap-3">
             {messages.map((message) => (
-              <li key={message.id}>
-                <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm font-semibold wrap-anywhere">
-                  {message.display_name}
-                  <time dateTime={message.created_at} className="font-normal text-muted">
-                    {new Date(message.created_at).toLocaleString()}
+              <li key={message.id} className={`w-fit min-w-0 max-w-[90%] rounded-xl border px-3 py-2.5 sm:max-w-[80%] sm:px-4 ${message.is_own ? "self-end border-accent/25 bg-accent/10" : "self-start border-line bg-background"}`}>
+                <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs font-semibold text-accent wrap-anywhere">
+                  {message.is_own ? "You" : message.display_name}
+                  <time dateTime={message.created_at} className="font-normal tabular-nums text-muted">
+                    {messageTime.format(new Date(message.created_at))}
                   </time>
                 </p>
-                <p className="mt-1 whitespace-pre-wrap wrap-anywhere">{message.body}</p>
+                <p className="mt-1 whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed">{message.body}</p>
               </li>
             ))}
           </ol>
@@ -148,9 +149,9 @@ export default function Chat({ projectId }: { projectId: string }) {
       <form onSubmit={send} className="space-y-2 border-t border-line p-4 sm:p-6">
         {loadError && <p role="alert" className="text-sm text-danger">{loadError}</p>}
         <label htmlFor="message" className="block text-sm font-semibold">Message</label>
-        <div className="flex flex-wrap items-end gap-2 sm:flex-nowrap">
-          <textarea id="message" value={body} onChange={(event) => setBody(event.target.value)} maxLength={4000} required readOnly={sending} rows={2} className="field min-w-0" />
-          <button disabled={sending || !body.trim()} className="button button-primary shrink-0">{sending ? "Sending…" : "Send"}</button>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <textarea id="message" value={body} onChange={(event) => setBody(event.target.value)} maxLength={4000} required readOnly={sending} rows={2} className="field min-w-0 resize-y bg-background" placeholder="Write a message to your team…" />
+          <button type="submit" disabled={sending || !body.trim()} className="button button-primary shrink-0 self-end">{sending ? "Sending…" : "Send"}</button>
         </div>
         {sendError && <p role="alert" className="text-sm text-danger">{sendError}</p>}
       </form>
