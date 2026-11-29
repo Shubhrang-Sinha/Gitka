@@ -3,14 +3,14 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { pool } from "@/lib/db";
 import { getSessionUser, SESSION_COOKIE } from "@/lib/session";
-import { forgejoOAuthConfig } from "@/lib/forgejo-auth";
+import { forgejoOAuthConfig, redirectWithinGitka } from "@/lib/forgejo-auth";
 import { encryptForgejoSecret } from "@/lib/forgejo-token-crypto";
 
-export async function GET(request: Request) {
+export async function GET() {
   const user = await getSessionUser();
-  if (!user) return NextResponse.redirect(new URL("/login", request.url));
+  if (!user) return redirectWithinGitka("/login");
   const sessionId = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!sessionId) return NextResponse.redirect(new URL("/login", request.url));
+  if (!sessionId) return redirectWithinGitka("/login");
   try {
     const { external, clientId, redirectUri } = forgejoOAuthConfig();
     const state = randomBytes(32).toString("base64url");
@@ -24,6 +24,6 @@ export async function GET(request: Request) {
     return NextResponse.redirect(destination);
   } catch (error) {
     console.error("Could not start Forgejo OAuth", error instanceof Error ? error.name : "Unknown error");
-    return NextResponse.redirect(new URL("/connect-forgejo?error=configuration", request.url));
+    return redirectWithinGitka("/connect-forgejo?error=configuration");
   }
 }

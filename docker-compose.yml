@@ -11,6 +11,11 @@ services:
       - "127.0.0.1:5433:5432"
     volumes:
       - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   forgejo:
     image: codeberg.org/forgejo/forgejo:15
@@ -20,13 +25,13 @@ services:
       USER_UID: 1000
       USER_GID: 1000
       FORGEJO__database__DB_TYPE: sqlite3
-      FORGEJO__server__ROOT_URL: http://localhost:3001/
+      FORGEJO__server__ROOT_URL: ${FORGEJO_ROOT_URL:-https://forgejo.sauryagur.me/}
       FORGEJO__security__INSTALL_LOCK: "true"
       FORGEJO__webhook__ALLOWED_HOST_LIST: private
       FORGEJO__ui__DEFAULT_THEME: earl-grey
       FORGEJO__ui__THEMES: earl-grey,forgejo-auto,forgejo-light,forgejo-dark
     ports:
-      - "3001:3000"
+      - "127.0.0.1:3001:3000"
       - "2222:22"
     volumes:
       - forgejo_data:/data
@@ -36,7 +41,56 @@ services:
       - ./web/public/GitkaLogo.png:/data/gitea/public/assets/img/logo.png:ro
       - ./web/public/GitkaLogo.png:/data/gitea/public/assets/img/favicon.png:ro
       - ./web/public/GitkaLogo.png:/data/gitea/public/assets/img/apple-touch-icon.png:ro
+    networks:
+      - default
+      - web
+
+  migrate:
+    image: gitka-web:local
+    build: ./web
+    env_file: ./web/.env.docker
+    environment:
+      FORGEJO_URL: http://forgejo:3000
+    command: ["bun", "scripts/migrate.ts"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  gitka:
+    image: gitka-web:local
+    restart: unless-stopped
+    env_file: ./web/.env.docker
+    environment:
+      FORGEJO_URL: http://forgejo:3000
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      forgejo:
+        condition: service_started
+    networks:
+      - default
+      - web
+
+  qa-worker:
+    image: gitka-web:local
+    restart: unless-stopped
+    env_file: ./web/.env.docker
+    environment:
+      FORGEJO_URL: http://forgejo:3000
+    command: ["bun", "scripts/qa-worker.ts"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      forgejo:
+        condition: service_started
 
 volumes:
   db_data:
   forgejo_data:
+
+networks:
+  web:
+    external: true

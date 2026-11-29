@@ -62,6 +62,7 @@ devplatform/
 | `db.ts`       | `pool`, the shared Postgres connection pool. Use `pool.query(sql, [values])`.                                              |
 | `forgejo.ts`  | `forgejoFetchAs`, `forgejoFetchTextAs`, and `forgejoPostAs` use a connected user’s OAuth token; service-token helpers remain for demo setup. |
 | `forgejo-onboarding.ts` | `checkForgejoEmail` and `createForgejoUser` verify whether a registering email exists in Forgejo and provision missing accounts before OAuth linking. |
+| `forgejo-auth.ts` | OAuth uses the configured Forgejo URL for authorization. `redirectWithinGitka` sends relative redirects for Gitka pages so the browser keeps the public origin behind a reverse proxy. |
 | `password.ts` | `hashPassword` and `verifyPassword` (bcrypt).                                                                              |
 | `session.ts`  | `createSession`, `getCurrentUser()` (returns the user or `null`), `destroySession`.                                        |
 | `forgejo-pulls.ts` | `listPulls`, `getPull`, `getPullDiff`, and `postReview` access Forgejo pull requests. |
@@ -279,3 +280,13 @@ Interactive repository actions use the linked user’s encrypted OAuth credentia
 - [x] Increment 3: Team chat
 - [x] Increment 4: Codebase Q&A
 - [x] Increment 5: Dashboard and hardening
+
+## Docker deployment
+
+Compose can build and run the Next.js app and Q&A worker along with PostgreSQL
+and Forgejo. A one-shot migration service waits for PostgreSQL and gates startup
+of both app processes. Gitka and Forgejo join the external `web` network for
+Caddy; database and worker traffic remains on the default Compose network. The
+app uses the internal Forgejo service URL for API requests and a separately
+configured public HTTPS URL for browser links and OAuth. See the root README for
+configuration, Caddy routes and startup instructions.

@@ -1,0 +1,13 @@
+api-complex.helixtiet.in {
+    reverse_proxy complex-api:80 {
+        flush_interval -1
+    }
+}
+
+gitka.sauryagur.me {
+    reverse_proxy gitka:3000
+}
+
+forgejo.sauryagur.me {
+    reverse_proxy forgejo:3000
+}

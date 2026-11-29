@@ -33,7 +33,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           Skip to content
         </a>
         <header className="border-b border-line bg-panel">
-          <nav aria-label="Application" className="mx-auto flex min-h-14 w-full max-w-5xl items-center justify-between gap-4 px-5 sm:px-8">
+          <nav aria-label="Application" className="mx-auto flex min-h-14 w-full max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
             <Link href="/" className="inline-flex min-h-11 items-center gap-2 text-lg font-bold tracking-tight">
               <Image src="/GitkaLogo.png" alt="" width={36} height={36} loading="eager" className="size-9" />
               Gitka

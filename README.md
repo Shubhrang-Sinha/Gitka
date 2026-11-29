@@ -19,9 +19,12 @@ Forgejo and PostgreSQL store their data on local Docker volumes. When OpenRouter
 ## Setup
 
 1. Copy `.env.example` to `.env` and set your own Postgres password.
-2. Start the services from the project root:
+2. Copy `web/.env.docker.example` to `web/.env.docker` so Compose can load its
+   service configuration. Create the shared network once, then start PostgreSQL
+   and Forgejo from the project root:
    ```
-   docker compose up -d
+   docker network create web
+   docker compose up -d db forgejo
    ```
 3. Copy `web/.env.example` to `web/.env.local` and set the database URL and local demo password:
    ```
@@ -111,3 +114,95 @@ Forgejo account. Existing Gitka users connect after their next login. The Forgej
 account must have the same verified email address. Forgejo controls the OAuth
 consent screen and account registration; Gitka does not collect the user's
 Forgejo password. Reconnecting is required after authorization is revoked.
+
+## Docker deployment behind Caddy
+
+The production Compose configuration runs Gitka, its Q&A worker, PostgreSQL and
+Forgejo. Caddy must already be attached to an external Docker network named
+`web`; create it once with `docker network create web` if it does not exist.
+Only Gitka and Forgejo join that network. PostgreSQL and the worker stay on the
+Compose network.
+
+1. Copy `.env.example` to `.env`, set PostgreSQL credentials, and set
+   `FORGEJO_ROOT_URL=https://forgejo.sauryagur.me/` (including the trailing slash).
+2. Copy `web/.env.docker.example` to `web/.env.docker`. Set `DATABASE_URL` to
+   use the same PostgreSQL credentials and database as `.env`, with host `db`
+   and port `5432`; URL-encode special characters in the credentials. Fill in
+   the Forgejo OAuth client ID, a stable token encryption key, tokens, webhook
+   secret and OpenRouter settings as needed. Compose supplies the internal
+   `FORGEJO_URL=http://forgejo:3000`; set `FORGEJO_PUBLIC_URL` to the public
+   HTTPS URL and `FORGEJO_OAUTH_REDIRECT_URI` to the Gitka HTTPS callback.
+   Do not change `.env.example` on the server; put configuration in `.env` and
+   `web/.env.docker`, which are ignored by Git.
+   The OAuth callback must use the Gitka domain, not the Forgejo domain.
+   Follow the admin token instructions below before testing account creation.
+3. Run `docker compose up -d --build`. The migration service waits for
+   PostgreSQL and must succeed before Gitka and the worker start. Check
+   `docker compose ps -a` and `docker compose logs migrate gitka qa-worker`.
+4. Register a public Forgejo OAuth application with PKCE and callback
+   `https://gitka.sauryagur.me/api/auth/forgejo/callback`. Configure signed
+   Forgejo pull-request webhooks to reach Gitka, with the same secret as
+   `FORGEJO_WEBHOOK_SECRET`. The webhook URL must be reachable from Forgejo,
+   for example `http://gitka:3000/api/webhooks/forgejo` on the Compose network.
+5. Add the following sites to the existing Caddyfile and reload Caddy:
+
+   ```caddyfile
+   gitka.sauryagur.me {
+       reverse_proxy gitka:3000
+   }
+
+   forgejo.sauryagur.me {
+       reverse_proxy forgejo:3000
+   }
+   ```
+
+Point both DNS names at the server and make ports 80 and 443 reachable for
+Caddy's certificate provisioning. Forgejo Git over SSH is separately exposed
+on server port 2222; configure Forgejo's advertised SSH domain and port if SSH
+clone URLs are required. Gitka's production session cookies require HTTPS.
+The Gitka and Forgejo HTTP host ports are bound to loopback; Caddy reaches them
+through the Docker network instead.
+
+To update an existing deployment, commit and push these repository changes,
+then pull on the server and run `docker compose up -d --build`. Existing
+uncommitted server changes to tracked files must be reconciled before pulling;
+keep the server-specific secrets in the ignored environment files. Do not remove
+the Compose volumes when updating, since they contain the database and Forgejo
+data. Verify the public `/api/health/db` and `/api/health/forgejo` endpoints
+and test Forgejo sign-in after deployment.
+
+### Forgejo admin token and demo checks
+
+Gitka uses `FORGEJO_ADMIN_TOKEN` to check existing email addresses and create
+Forgejo accounts during onboarding. Create a token for an existing Forgejo
+**administrator** in Forgejo's Settings → Applications, with `write:admin`
+and `write:user` permissions (including read access). Alternatively, with
+Forgejo running, generate one on the server using the administrator's actual
+username:
+
+```sh
+docker compose exec -T --user git forgejo forgejo admin user generate-access-token \
+  --username YOUR_ADMIN_USERNAME --token-name gitka-onboarding \
+  --scopes write:admin,read:admin,write:user,read:user --raw
+```
+
+The command prints the secret once. Put it in `web/.env.docker` as
+`FORGEJO_ADMIN_TOKEN=...` using a private editor; do not commit it or paste it
+into a shared terminal or chat. Restrict the file with `chmod 600 web/.env.docker`.
+Recreate Gitka to load a changed environment file:
+
+```sh
+docker compose up -d --force-recreate gitka
+```
+
+Before the demo, check both public health endpoints and perform a full test
+with disposable accounts: register a Gitka user with a new email, create its
+Forgejo account through Gitka, connect it through OAuth, and open a project.
+Also test connecting an existing Forgejo account with the same verified email.
+Health checks alone do not prove that the admin token has the permissions
+needed for onboarding. If provisioning fails, check `docker compose logs gitka`,
+confirm that the token belongs to an administrator and has the scopes above,
+and confirm the OAuth application has the exact HTTPS Gitka callback. Avoid
+printing environment variables or tokens when sharing logs. If the token was
+exposed, revoke it in Forgejo, generate a replacement, update the env file, and
+recreate Gitka.
