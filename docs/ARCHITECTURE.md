@@ -62,6 +62,7 @@ devplatform/
 | `db.ts`       | `pool`, the shared Postgres connection pool. Use `pool.query(sql, [values])`.                                              |
 | `forgejo.ts`  | `forgejoFetchAs`, `forgejoFetchTextAs`, and `forgejoPostAs` use a connected user’s OAuth token; service-token helpers remain for demo setup. |
 | `forgejo-onboarding.ts` | `checkForgejoEmail` and `createForgejoUser` verify whether a registering email exists in Forgejo and provision missing accounts before OAuth linking. |
+| `forgejo-auth.ts` | OAuth uses the configured Forgejo URL for authorization. `redirectWithinGitka` sends relative redirects for Gitka pages so the browser keeps the public origin behind a reverse proxy. |
 | `password.ts` | `hashPassword` and `verifyPassword` (bcrypt).                                                                              |
 | `session.ts`  | `createSession`, `getCurrentUser()` (returns the user or `null`), `destroySession`.                                        |
 | `forgejo-pulls.ts` | `listPulls`, `getPull`, `getPullDiff`, and `postReview` access Forgejo pull requests. |

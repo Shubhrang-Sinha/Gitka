@@ -5,6 +5,11 @@ export class ForgejoConnectionError extends Error {
   constructor(message = "Connect your Forgejo account to continue.") { super(message); this.name = "ForgejoConnectionError"; }
 }
 
+export function redirectWithinGitka(path: `/${string}`) {
+  // Let the browser resolve the path against Gitka's public origin behind a proxy.
+  return new Response(null, { status: 307, headers: { Location: path } });
+}
+
 export function forgejoOAuthConfig() {
   const internal = process.env.FORGEJO_URL;
   const external = process.env.FORGEJO_PUBLIC_URL || internal;
