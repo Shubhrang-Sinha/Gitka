@@ -3,3 +3,5 @@ node_modules
 .git
 .env*
 *.tsbuildinfo
+scripts/secret-seed.js
+scripts/.secret-seed*
